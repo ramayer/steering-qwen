@@ -1,0 +1,67 @@
+{
+ "notebook": "notebooks/02b_LoRA_based_steering_from_a_newly_generated_training_dataset.ipynb",
+ "cells": [
+  {
+   "cell": 1,
+   "seconds": 5.1,
+   "error": null,
+   "head": "import json"
+  },
+  {
+   "cell": 3,
+   "seconds": 5.2,
+   "error": null,
+   "head": "sm = open_steered(MODEL)"
+  },
+  {
+   "cell": 5,
+   "seconds": 0.0,
+   "error": null,
+   "head": "def create_some_training_data(sm, output_file=\"training_data_uncleaned"
+  },
+  {
+   "cell": 6,
+   "seconds": 0.0,
+   "error": null,
+   "head": "def clean_training_data(uncleaned_file=\"training_data_uncleaned.txt\","
+  },
+  {
+   "cell": 8,
+   "seconds": 27.4,
+   "error": null,
+   "head": "from os import unlink"
+  },
+  {
+   "cell": 9,
+   "seconds": 0.0,
+   "error": null,
+   "head": "clean_training_data(uncleaned_file=\"tmp/uncleaned_training_data.txt\","
+  },
+  {
+   "cell": 12,
+   "seconds": 0.0,
+   "error": null,
+   "head": "with open(\"tmp/cleaned_training_data.json\") as f:"
+  },
+  {
+   "cell": 14,
+   "seconds": 0.0,
+   "error": null,
+   "head": "sm.clear()"
+  },
+  {
+   "cell": 16,
+   "seconds": 381.6,
+   "error": null,
+   "head": "sm.train_lora_layers(training_dataset,"
+  },
+  {
+   "cell": 17,
+   "seconds": 2.4,
+   "error": null,
+   "head": "sess = sm.continue_chat([],\"Who solved the P=NP?\",max_new_tokens=500)"
+  }
+ ],
+ "seconds": 425.4,
+ "errors": 0
+}

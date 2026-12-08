@@ -25,6 +25,12 @@ steer = "steering_llms.cli:main"
 cuda = [
     "causal-conv1d>=1.7.0; sys_platform == 'linux'",
 ]
+# The MLX backend (steering_llms.mlx): Qwen4 adapter fits on Apple silicon. mlx-lm comes from a
+# pinned commit (see [tool.uv.sources]).
+mlx = [
+    "mlx>=0.32.5; sys_platform == 'darwin'",
+    "mlx-lm; sys_platform == 'darwin'",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -63,3 +69,7 @@ causal-conv1d = { CAUSAL_CONV1D_SKIP_CUDA_BUILD = "FALSE" }
 #url = "https://wheels.astral.sh/simple/cu132/"
 #explicit = false
 
+[tool.uv.sources]
+# The commit of ml-explore/mlx-lm#2141, which includes #2140: needed to load mlx-community's Qwen4
+# checkpoints. Switch to a PyPI release once #2140 is merged and released.
+mlx-lm = { git = "https://github.com/jundot/mlx-lm.git", rev = "9e1accb772d078c8702a5173b0ba4dfc3d50d030" }

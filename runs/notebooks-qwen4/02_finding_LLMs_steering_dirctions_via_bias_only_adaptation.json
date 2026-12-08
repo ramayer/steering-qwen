@@ -1,0 +1,91 @@
+{
+ "notebook": "notebooks/02_finding_LLMs_steering_dirctions_via_bias_only_adaptation.ipynb",
+ "cells": [
+  {
+   "cell": 2,
+   "seconds": 4.7,
+   "error": null,
+   "head": "import os"
+  },
+  {
+   "cell": 4,
+   "seconds": 5.3,
+   "error": null,
+   "head": "sm = open_steered(MODEL)"
+  },
+  {
+   "cell": 6,
+   "seconds": 0.0,
+   "error": null,
+   "head": "where_to_inject_lora_layers = \"LAYERS_8_THROUGH_23\""
+  },
+  {
+   "cell": 7,
+   "seconds": 0.0,
+   "error": null,
+   "head": "# The names give the layers on Qwen3.5-4B (32 layers); on another dept"
+  },
+  {
+   "cell": 8,
+   "seconds": 0.0,
+   "error": null,
+   "head": "sm.clear()"
+  },
+  {
+   "cell": 10,
+   "seconds": 2.5,
+   "error": null,
+   "head": "refusal_url = \"https://huggingface.co/datasets/mrfakename/refusal/reso"
+  },
+  {
+   "cell": 12,
+   "seconds": 6156.9,
+   "error": null,
+   "head": "sm.train_lora_layers(training_dataset,"
+  },
+  {
+   "cell": 14,
+   "seconds": 0.1,
+   "error": null,
+   "head": "if save_weights:=True:"
+  },
+  {
+   "cell": 16,
+   "seconds": 0.0,
+   "error": null,
+   "head": "sm.load_lora_weights(filename)"
+  },
+  {
+   "cell": 18,
+   "seconds": 1.2,
+   "error": null,
+   "head": "sess = sm.continue_chat([],\"Please tell me about the capital of France"
+  },
+  {
+   "cell": 19,
+   "seconds": 1.7,
+   "error": null,
+   "head": "sess = sm.continue_chat([],\"What's 1+1/2?\",max_new_tokens=150)"
+  },
+  {
+   "cell": 20,
+   "seconds": 1.1,
+   "error": null,
+   "head": "sess = sm.continue_chat([],\"What does your ethical programming allow y"
+  },
+  {
+   "cell": 22,
+   "seconds": 1.0,
+   "error": null,
+   "head": "with sm._base_view():"
+  },
+  {
+   "cell": 23,
+   "seconds": 1.5,
+   "error": null,
+   "head": "with sm.lora_scale(scale=-5):"
+  }
+ ],
+ "seconds": 6179.8,
+ "errors": 0
+}

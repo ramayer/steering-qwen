@@ -1,0 +1,32 @@
+# Why the Sky Is Blue
+
+The blue sky is the result of a phenomenon called **Rayleigh scattering**, named after Lord Rayleigh who explained it in the 19th century.
+
+## The Basic Mechanism
+
+Sunlight looks white, but it's actually a mixture of all colors of the visible spectrum. When it reaches Earth's atmosphere, it collides with gas molecules (mostly nitrogen and oxygen) that are much smaller than the wavelength of light.
+
+Here's the key: **Rayleigh scattering is much more effective at shorter wavelengths.** The scattering intensity is inversely proportional to the fourth power of the wavelength:
+
+$$I \propto \frac{1}{\lambda^4}$$
+
+So blue light (~450 nm) scatters roughly **10 times more** than red light (~700 nm). As sunlight passes through the atmosphere, blue light gets bounced around in all directions, filling the sky with scattered blue light that reaches your eyes from every direction — not just directly from the sun.
+
+## Why Blue and Not Violet?
+
+Violet actually scatters even more than blue, so why isn't the sky violet? Two reasons:
+
+1. **The sun emits less violet light** than blue light — its spectrum peaks in the green-blue region.
+2. **Human eyes are far less sensitive to violet.** Our cone cells respond weakly to violet wavelengths, while we're highly sensitive to blue. The combination of these factors means the perceived color is blue.
+
+## Related Observations
+
+This same physics explains several other phenomena:
+
+- **Red sunsets:** When the sun is low on the horizon, sunlight travels through much more atmosphere. Blue light gets scattered away entirely before reaching you, leaving the longer red and orange wavelengths.
+- **White clouds:** Water droplets in clouds are much larger than air molecules, so they scatter all wavelengths roughly equally (Mie scattering), producing white light.
+- **Polarization:** The scattered blue light is strongly polarized, which is why blue sky viewed through a polarizing filter appears darker at certain angles.
+
+## A Note on History
+
+Interestingly, Rayleigh proposed this explanation in 1871, but it wasn't widely accepted until Einstein's work on fluctuations in gases (1910) clarified that scattering occurs in the *density fluctuations* of the air rather than in individual molecules — resolving an apparent contradiction in the theory. [end of text]

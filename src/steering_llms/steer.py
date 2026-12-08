@@ -41,7 +41,19 @@ if TYPE_CHECKING:
     from .data import ChatDataset
 
 # ---------- module-level helpers (no SteeredModel coupling) ----------
-    
+
+def release_allocator_cache(device: torch.device) -> None:
+    """Hand the MPS allocator's cached blocks back to the system (no-op elsewhere).
+
+    Training batches vary in length, so each step asks for differently sized activation
+    buffers. The MPS allocator keeps freed blocks cached up to ~1.7x the recommended working
+    set; on a 24 GB Mac it grew from 14 to 24.5 GiB over 400 refusal samples and training
+    slowed to 12 s/sample in swap. Emptying the cache after every optimizer step held it at
+    8.1 GiB and 1.4 s/sample."""
+    if device.type == "mps":
+        torch.mps.empty_cache()
+
+
 class SteeredModel:
     """Wraps a (possibly 4-bit) causal LM and lets you steer it at chosen MLP layers.
 
@@ -77,6 +89,7 @@ class SteeredModel:
         self.dtype: torch.dtype = dtype
         self.tweaks: dict[int, LoRATweak] = {}
         self._base_med: dict[int, float] = {}
+        self._calib_chat: bool = False
         self._calib: list[str] = calib_prompts or [
             "The quick brown fox jumps over the lazy dog.",
             "Explain photosynthesis in one sentence.",
@@ -95,6 +108,47 @@ class SteeredModel:
         """Build a SteeredModel around an already-loaded model and tokenizer."""
         return cls(model_id=None, tok=tok, model=model, **kwargs)
 
+    # ---- steering sites -----------------------------------------------------
+    #
+    # Dense MLPs (Qwen3.5) are steered at ``layer.mlp.down_proj``: a LoRATweak replaces that Linear.
+    # Mixture-of-experts layers (Qwen4) have no single down_proj: the routed experts live in 3D
+    # tensors and only a shared expert is an ``nn.Linear``. There the whole ``layer.mlp`` block is
+    # wrapped, so the bias and the low-rank term act on the block's output, before the layer mixes
+    # it into its hyper-connection streams. Neuron columns come from the shared expert's down_proj
+    # (its neurons are active on every token, like a dense MLP's).
+
+    def is_moe(self, L: int) -> bool:
+        """True if layer L's MLP is a mixture-of-experts block (``experts`` + ``shared_expert``)."""
+        mlp = self._unwrapped_mlp(L)
+        return hasattr(mlp, "experts") and hasattr(mlp, "shared_expert")
+
+    def _unwrapped_mlp(self, L: int) -> nn.Module:
+        mlp = self.layers[L].mlp
+        return mlp.base if isinstance(mlp, LoRATweak) else mlp
+
+    def _site(self, L: int) -> tuple[nn.Module, str]:
+        """(parent, attribute) of the module a LoRATweak replaces at layer L."""
+        if self.is_moe(L):
+            return self.layers[L], "mlp"
+        return self.layers[L].mlp, "down_proj"
+
+    def _set_site(self, L: int, module: nn.Module) -> None:
+        parent, attr = self._site(L)
+        setattr(parent, attr, module)
+
+    def _neuron_proj(self, L: int) -> nn.Module:
+        """The Linear whose input columns are layer L's neurons (dense down_proj or the shared expert's)."""
+        if self.is_moe(L):
+            return self._unwrapped_mlp(L).shared_expert.down_proj
+        return self.layers[L].mlp.down_proj
+
+    @property
+    def hc_count(self) -> int:
+        """Residual streams per token: 1, or Qwen4's hyper-connection count."""
+        cfg = self.model.config
+        cfg = cfg.get_text_config() if hasattr(cfg, "get_text_config") else cfg
+        return int(getattr(cfg, "hc_count", 1) or 1)
+
     # ---- calibration --------------------------------------------------------
 
     @contextlib.contextmanager
@@ -102,13 +156,13 @@ class SteeredModel:
         """Temporarily swap every LoRATweak back to its base module."""
         saved = {}
         for L, w in self.tweaks.items():
-            self.layers[L].mlp.down_proj = w.base
+            self._set_site(L, w.base)
             saved[L] = w
         try:
             yield
         finally:
             for L, w in saved.items():
-                self.layers[L].mlp.down_proj = w
+                self._set_site(L, w)
 
     @contextlib.contextmanager
     def lora_scale(self,scale: float, overrides:dict[int:float]={}):
@@ -126,20 +180,60 @@ class SteeredModel:
                 w.lora_scale = saved[k]
 
     @torch.no_grad()
+    def _layer_norms(self, input_ids: Tensor) -> list[Tensor]:
+        """||residual leaving each layer|| per token, excluding position 0 (float32, CPU).
+
+        With hyper-connections (Qwen4) a layer outputs ``hc_count`` streams side by side; the norm
+        is then taken per stream and averaged over streams, the size a vector added at the MLP
+        output competes with once the layer injects it into each stream.
+
+        Read with forward hooks on the decoder layers rather than ``output_hidden_states``:
+        ``hidden_states[L]`` is the residual *entering* layer L, and transformers replaces the
+        last hidden state with the final-normed one.
+        """
+        norms: list[Tensor] = [torch.empty(0)] * len(self.layers)
+        hc = self.hc_count
+
+        def recorder(i: int):
+            def hook(mod, inp, out):
+                h = out[0] if isinstance(out, tuple) else out
+                h = h[0, 1:].float()
+                if hc > 1:
+                    h = h.unflatten(-1, (hc, -1))
+                    norms[i] = h.norm(dim=-1).mean(dim=-1).cpu()
+                else:
+                    norms[i] = h.norm(dim=-1).cpu()
+
+            return hook
+
+        handles = [layer.register_forward_hook(recorder(i)) for i, layer in enumerate(self.layers)]
+        try:
+            self.model(input_ids=input_ids.to(self.model.device), use_cache=False, logits_to_keep=1)
+        finally:
+            for h in handles:
+                h.remove()
+        return norms
+
+    @torch.no_grad()
     def _fill_base_med(self):
-        """One calibration pass fills base_median_norm for *every* layer at once."""
+        """One calibration pass fills base_median_norm for *every* layer at once.
+
+        The calibration prompts are tokenized as plain text, or chat-formatted when
+        ``_calib_chat`` is set (the ``Steerer`` facade's calibration, as before SteeredModel).
+        """
         if self._base_med:
             return
-        all_norms = {l: [] for l in range(len(self.layers) + 1)}
+        per_layer: list[list[Tensor]] = [[] for _ in self.layers]
         with self._base_view():
             for t in self._calib:
-                enc = self.tok(t, return_tensors="pt").to(self.model.device)
-                hs = self.model(**enc, output_hidden_states=True).hidden_states
-                for l in range(len(self.layers) + 1):
-                    h = hs[l][0, 1:].float()
-                    all_norms[l].append(h.norm(dim=-1))
-        for l, ns in all_norms.items():
-            self._base_med[l] = torch.cat(ns).median().item()
+                if getattr(self, "_calib_chat", False):
+                    ids = chat_inputs(self.tok, t, self.model.device)["input_ids"]
+                else:
+                    ids = self.tok(t, return_tensors="pt")["input_ids"]
+                for i, n in enumerate(self._layer_norms(ids)):
+                    per_layer[i].append(n)
+        for i, ns in enumerate(per_layer):
+            self._base_med[i] = torch.cat(ns).median().item()
 
     def base_median_norm(self, L):
         """Median ||residual leaving layer L|| for the *base* model. Cached for all L."""
@@ -157,8 +251,8 @@ class SteeredModel:
         if not 0 <= L < len(self.layers):
             raise ValueError(f"layer {L} out of range (model has {len(self.layers)} layers)")
         assert isinstance(self.layers[L].mlp, nn.Module), f"layer {L} has no mlp"
-        assert hasattr(self.layers[L].mlp, "down_proj"), f"layer {L} has no mlp.down_proj"
-        width = self.layers[L].mlp.down_proj.in_features
+        assert self.is_moe(L) or hasattr(self.layers[L].mlp, "down_proj"), f"layer {L} has no mlp.down_proj"
+        width = self._neuron_proj(L).in_features
         if not 0 <= n < width:
             raise ValueError(f"neuron {n} out of range (layer {L} MLP has {width} neurons)")
 
@@ -168,10 +262,11 @@ class SteeredModel:
 
         Uses __call__ (not .forward) so active steering on this layer is reflected --
         the current model is the real model. To measure the base substrate, use
-        _base_view() or clear() first.
+        _base_view() or clear() first. On a mixture-of-experts layer it is column n of the
+        shared expert's down_proj (steering there wraps the whole block, not this Linear).
         """
         self._check(L, n)
-        dp = self.layers[L].mlp.down_proj
+        dp = self._neuron_proj(L)
         dev = dp.weight.device if dp.weight.device.type != "meta" else self.model.device
         e = torch.zeros(1, dp.in_features, dtype=self.model.dtype, device=dev)
         e[0, n] = 1.0
@@ -179,23 +274,35 @@ class SteeredModel:
 
     @torch.no_grad()
     def neuron_vector(self, L, n, calibrated=True):
-        """Unit-normalized column n, optionally scaled by median residual norm at L."""
-        col = self.down_col(L, n)
+        """Unit-normalized column n, optionally scaled by median residual norm at L.
+
+        Read from the base down_proj: a wrapped layer's output includes its bias, so a second
+        neuron on an already-steered layer would otherwise get the first one's push added in.
+        """
+        with self._base_view():
+            col = self.down_col(L, n)
         v = col / col.norm()
         return v * self.median_norm(L) if calibrated else v
 
     # ---- wrapping -----------------------------------------------------------
 
     def wrap(self, *layers, r=8, alpha=8, bias=None, dtype=torch.bfloat16):
-        """Wrap each layer's down_proj with a LoRATweak (default bias = zeros).
+        """Wrap each layer's steering site with a LoRATweak (default bias = zeros): the dense
+        MLP's down_proj, or a mixture-of-experts layer's whole MLP block.
         Returns {layer: LoRATweak}; also stored in self.tweaks."""
         out = {}
         for L in layers:
             if L in self.tweaks:
                 raise RuntimeError(f"layer {L} already wrapped")
-            dp = self.layers[L].mlp.down_proj # type: ignore
-            w = LoRATweak(dp, bias=bias, r=r, alpha=alpha, compute_dtype=dtype)
-            self.layers[L].mlp.down_proj = w # type: ignore
+            parent, attr = self._site(L)
+            site = getattr(parent, attr)
+            if self.is_moe(L):
+                d = self._neuron_proj(L).out_features
+                w = LoRATweak(site, bias=bias, r=r, alpha=alpha, compute_dtype=dtype,
+                              in_features=d, out_features=d)
+            else:
+                w = LoRATweak(site, bias=bias, r=r, alpha=alpha, compute_dtype=dtype)
+            setattr(parent, attr, w)
             self.tweaks[L] = w
             out[L] = w
         return out
@@ -246,7 +353,7 @@ class SteeredModel:
             for L in wrapped_here:
                 w = self.tweaks[L]
                 if (w.bias == 0).all() and (w.B == 0).all():
-                    self.layers[L].mlp.down_proj = w.base
+                    self._set_site(L, w.base)
                     del self.tweaks[L]
 
 
@@ -407,6 +514,7 @@ class SteeredModel:
                         batch_count += micro_batch_size
                     torch.nn.utils.clip_grad_norm_(params, max_grad_norm)
                     opt.step()
+                    release_allocator_cache(self.model.device)
                     last_loss = accum
                     pbar.update(batch_count)
                     pbar.set_postfix(loss=f"{last_loss:.4f}") # Optional: display live metrics
@@ -478,6 +586,7 @@ class SteeredModel:
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(params, 1.0)
                 opt.step()
+                release_allocator_cache(self.model.device)
                 last_loss = loss.item()
                 last_margin = margin.mean().item()
                 if time.time() > next_debug_time or row_counter > next_debug_count:
@@ -591,6 +700,7 @@ class SteeredModel:
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(params, max_grad_norm)
                 opt.step()
+                release_allocator_cache(self.model.device)
 
                 last_loss = loss.item()
                 last_margin = margin.mean().item()
@@ -709,9 +819,9 @@ class SteeredModel:
     # ---- cleanup ------------------------------------------------------------
 
     def clear(self):
-        """Unwrap every layer, restoring the original down_proj. Base-norm cache kept."""
+        """Unwrap every layer, restoring the original modules. Base-norm cache kept."""
         for L, w in list(self.tweaks.items()):
-            self.layers[L].mlp.down_proj = w.base
+            self._set_site(L, w.base)
         self.tweaks.clear()
 
 #######################################################################
@@ -756,6 +866,7 @@ class Steerer:
         sm.tweaks = {}
         sm._base_med = {}
         sm._calib = calib or CALIB
+        sm._calib_chat = True   # the original Steerer measured chat-formatted prompts
         self.sm = sm
         self._spec_snapshot = None   # for steering() restore
 

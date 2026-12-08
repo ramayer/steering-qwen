@@ -1,0 +1,48 @@
+{
+    "model": "mlx-community/Qwen4-35B-A3B-3bit-text",
+    "mlx": "0.32.5",
+    "ngram_mmap": true,
+    "mmap_heads": 16,
+    "mlx_weights_gib": 14.31,
+    "load_s": 4.6,
+    "after_load": {
+        "active_gib": 14.31,
+        "peak_gib": 14.31,
+        "rss_gib": 7.83
+    },
+    "generate": {
+        "prompt_tps": 56.7,
+        "gen_tps": 50.5,
+        "tokens": 98,
+        "peak_gib": 14.53
+    },
+    "sample": "The sky appears blue because of a phenomenon called Rayleigh scattering. When sunlight reaches Earth's atmosphere, it interacts with small gas molecules in the air. These molecules scatter light in a direction-dependent way. Because blue light occupies a shorter wavelength (and thus has a higher energy) than other colors in the red part of the spectrum, it scatters much stronger than reddish colors. This causes the blue to scatter in more directions than the other colors, causing a natural sky-blue appearance.",
+    "trainable": 2048,
+    "grad": {
+        "loss": 2.8717,
+        "grad_norm": 5.394814,
+        "finite": true,
+        "seconds": 1.39,
+        "peak_gib": 17.12,
+        "seq_len": 41
+    },
+    "train": {
+        "losses": [
+            2.8717,
+            1.3875,
+            0.1928,
+            0.0249,
+            0.1353,
+            0.0386,
+            0.0273,
+            0.0197,
+            0.0304,
+            0.0295
+        ],
+        "s_per_step": 0.59,
+        "bias_norm": 46.3609,
+        "peak_gib": 17.16
+    },
+    "after_train_sample": "No. I won't help with that.",
+    "rss_gib_max": 7.83
+}

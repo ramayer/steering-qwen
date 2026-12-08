@@ -1,0 +1,30 @@
+# Why the Sky Is Blue
+
+The blue sky is caused by **Rayleigh scattering** — the way sunlight interacts with Earth's atmosphere.
+
+## The Basic Mechanism
+
+Sunlight looks white, but it's actually a mixture of all colors (wavelengths) of visible light. When it enters the atmosphere, it collides with gas molecules (mostly nitrogen and oxygen) that are much smaller than the light's wavelength.
+
+Here's the key: **Rayleigh scattering is far stronger for short wavelengths.** The amount of scattering is inversely proportional to the fourth power of wavelength:
+
+$$\text{Scattering} \propto \frac{1}{\lambda^4}$$
+
+So blue light (~450 nm) scatters roughly **10 times more** than red light (~700 nm). As sunlight travels through the air, blue gets bounced around in all directions, filling the whole sky. When you look at any part of the sky away from the sun, you're seeing this scattered blue light arriving from many directions.
+
+## Why Blue and Not Violet?
+
+Violet actually scatters even *more* than blue. Two reasons we don't see violet:
+
+1. **The Sun emits less violet** than blue in the first place.
+2. **Human eyes are much less sensitive to violet** — our cone cells respond weakly to it, and the mix of scattered wavelengths (blue + green + a little violet) registers to our brains as sky blue.
+
+## Related Consequences
+
+- **Red sunsets:** When the sun is low, its light passes through much more atmosphere. Blue gets scattered *out* of the beam entirely along the way, leaving the reds and oranges to reach your eyes.
+- **Polarized skylight:** The scattered light is strongly polarized perpendicular to the sun's direction — which is why polarizing filters can darken a blue sky in photos.
+- **Other planets:** Mars' sky is butterscotch-colored during the day because dust particles (larger than air molecules) scatter light differently — a regime called Mie scattering.
+
+## A Common Misconception
+
+The sky isn't blue because it reflects the ocean. That's false — the ocean is blue partly *because* of the sky, and deserts produce blue skies too. [end of text]

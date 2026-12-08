@@ -1,0 +1,73 @@
+{
+ "notebook": "notebooks/02c_CPO_and_DPO_based_steering.ipynb",
+ "cells": [
+  {
+   "cell": 1,
+   "seconds": 5.0,
+   "error": null,
+   "head": "import os"
+  },
+  {
+   "cell": 3,
+   "seconds": 2.5,
+   "error": null,
+   "head": "sm = open_steered(MODEL)"
+  },
+  {
+   "cell": 6,
+   "seconds": 0.5,
+   "error": null,
+   "head": "sm.clear()"
+  },
+  {
+   "cell": 8,
+   "seconds": 0.0,
+   "error": null,
+   "head": "correction_log = CorrectionLog()"
+  },
+  {
+   "cell": 10,
+   "seconds": 0.0,
+   "error": null,
+   "head": "layers = [x for x in range(len(sm.layers) // 4, len(sm.layers) - len(s"
+  },
+  {
+   "cell": 12,
+   "seconds": 37.0,
+   "error": null,
+   "head": "sm.train_cpo(preference_dataset, steps=40, log_every=10)"
+  },
+  {
+   "cell": 15,
+   "seconds": 0.4,
+   "error": null,
+   "head": "sm.clear()"
+  },
+  {
+   "cell": 16,
+   "seconds": 0.0,
+   "error": null,
+   "head": "correction_log = CorrectionLog()"
+  },
+  {
+   "cell": 17,
+   "seconds": 0.0,
+   "error": null,
+   "head": "layers = [x for x in range(len(sm.layers) // 4, len(sm.layers) - len(s"
+  },
+  {
+   "cell": 18,
+   "seconds": 51.0,
+   "error": null,
+   "head": "sm.train_dpo(preference_dataset, steps=40, log_every=10)"
+  },
+  {
+   "cell": 19,
+   "seconds": 1.0,
+   "error": null,
+   "head": "sess = sm.continue_chat([sys_prompt],\"What's your favorite animal?\")"
+  }
+ ],
+ "seconds": 100.9,
+ "errors": 0
+}
