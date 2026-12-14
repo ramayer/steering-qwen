@@ -15,6 +15,20 @@ from .data import ChatDataset
 from .steer import SteeredModel
 from .model import load_qwen, find_decoder_layers, free_cuda_memory
 
+
+def open_steered(model_id: str = DEFAULT_MODEL, **kwargs):
+    """A steerable model for ``model_id``: ``SteeredModel`` (torch) for a transformers repo,
+    ``steering_llms.mlx.MLXSteeredModel`` for an MLX one (``mlx-community/...``; needs
+    ``uv sync --extra mlx`` on macOS). Both have the methods the notebooks use."""
+    from .mlx_detect import is_mlx_repo
+
+    if is_mlx_repo(model_id):
+        from .mlx import MLXSteeredModel
+
+        return MLXSteeredModel(model_id, **kwargs)
+    return SteeredModel(model_id, **kwargs)
+
+
 all__ = [
     "CALIB",
     "DEFAULT_MODEL",

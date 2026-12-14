@@ -36,8 +36,12 @@ class LoRATweak(nn.Module):
     starting from a hand-set anchor). All four are the same class, the same ``forward``,
     the same save/load -- nothing special-cases which one you're doing.
 
+    ``base`` is usually a Linear (a dense MLP's down_proj), but it can be any module mapping
+    ``[..., d_in] -> [..., d_out]``: on a mixture-of-experts model the whole MLP block is wrapped
+    (it has no ``.weight``), and ``in_features`` / ``out_features`` must then be passed.
+
     Attributes:
-        base:       the original Linear (quantized or not) this wraps.
+        base:       the original module (a Linear, quantized or not, or an MLP block) this wraps.
         A:          [r, d_in]  readout matrix (small random init; columns select inputs).
         B:          [d_out, r] write matrix (zero init; no-op until set or trained).
         bias:       [d_out]    always-on steer (zero init).
@@ -45,14 +49,17 @@ class LoRATweak(nn.Module):
         r, alpha:   rank and LoRA alpha (lora_scale = alpha / r at construction).
     """
 
-    def __init__(self, base, bias=None, r=8, alpha=8, compute_dtype=torch.bfloat16, normalize_lengths=False):
+    def __init__(self, base, bias=None, r=8, alpha=8, compute_dtype=torch.bfloat16, normalize_lengths=False,
+                 in_features=None, out_features=None):
         super().__init__()
         self.base = base
         self.r, self.alpha = r, alpha
         self.lora_scale = alpha / r
-        d_out, d_in = base.out_features, base.in_features
+        self._in = in_features if in_features is not None else base.in_features
+        self._out = out_features if out_features is not None else base.out_features
+        d_out, d_in = self._out, self._in
         # Determine initial device; fall back to CPU if offloaded to meta
-        base_dev = base.weight.device
+        base_dev = _device_of(base)
         dev = torch.device("cpu") if base_dev.type == "meta" else base_dev
         self.A = nn.Parameter(torch.randn(r, d_in, dtype=compute_dtype, device=dev) * 0.01)
         self.B = nn.Parameter(torch.zeros(d_out, r, dtype=compute_dtype, device=dev))
@@ -70,7 +77,7 @@ class LoRATweak(nn.Module):
             if not hasattr(self, "already_warned"):
                 print(
                     "Layer may have been offloaded to a different device: ",
-                    "x.device", x.device, "base.device", self.base.weight.device, 
+                    "x.device", x.device, "base.device", _device_of(self.base), 
                     "A.device", self.A.device, "B.device", self.B.device, 
                     "bias.device", self.bias.device
                 )
@@ -95,11 +102,19 @@ class LoRATweak(nn.Module):
         raise ValueError(f"unknown mode {mode!r}")
 
     @property
-    def in_features(self):  return self.base.in_features
+    def in_features(self):  return self._in
     @property
-    def out_features(self): return self.base.out_features
+    def out_features(self): return self._out
     @property
     def weight(self):       return self.base.weight
+
+
+def _device_of(module) -> torch.device:
+    """The device of a module's weight, or of its first parameter (an MoE block has no .weight)."""
+    w = getattr(module, "weight", None)
+    if w is None:
+        w = next(module.parameters())
+    return w.device
 
 
 # ---- composition of LoRA layers -----------------------------------------

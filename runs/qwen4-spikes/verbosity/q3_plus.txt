@@ -1,0 +1,39 @@
+# Why the Sky Is Blue
+
+The blue sky is the result of **Rayleigh scattering** — the interaction between sunlight and the molecules in Earth's atmosphere.
+
+## The Process
+
+**1. Sunlight is "white" but contains all colors**
+Sunlight looks white, but it's actually a mixture of all visible wavelengths — red, orange, yellow, green, blue, and violet.
+
+**2. Air molecules scatter light**
+When sunlight enters the atmosphere, it collides with nitrogen and oxygen molecules. These molecules are much smaller than the wavelength of visible light, and they re-radiate light in all directions.
+
+**3. Shorter wavelengths scatter more**
+The key physics: the amount of scattering is **inversely proportional to the fourth power of wavelength** (∝ 1/λ⁴). This means:
+
+| Color | Wavelength | Relative Scattering |
+|-------|-----------|---------------------|
+| Violet | ~400 nm | ~9.4× |
+| Blue | ~450 nm | ~6.5× |
+| Green | ~550 nm | ~3.1× |
+| Red | ~700 nm | ~1.3× |
+
+Blue light is scattered roughly **10 times more** than red light. So when you look at any part of the sky (away from the sun), you're seeing light that has been scattered toward you — and that light is dominated by blue.
+
+## Why Not Violet?
+
+Violet actually scatters *more* than blue, so this is a fair question. Three reasons the sky looks blue rather than violet:
+
+- **The sun emits less violet** than blue light in the first place
+- **Earth's atmosphere absorbs** some violet and ultraviolet light
+- **Human eyes are far more sensitive to blue** than violet, and our color vision (the cone response curves) blends the scattered spectrum into a perceived blue
+
+## Related Phenomena
+
+**Red sunsets:** When the sun is low on the horizon, sunlight travels through much more atmosphere. The blue light gets scattered *out* of the beam entirely before reaching you, leaving the longer red and orange wavelengths to pass through.
+
+**White clouds:** Water droplets in clouds are much larger than air molecules, so they scatter *all* wavelengths roughly equally (Mie scattering). Mix all colors and you get white.
+
+**The sky on Mars:** Martian dust particles are larger and behave differently, which is why Martian sunsets are famously blue-ish near the sun and the daytime sky is more tan/brown — a nice contrast that proves the effect depends on particle size. [end of text]

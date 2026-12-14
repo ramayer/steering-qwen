@@ -7,6 +7,8 @@ config and tokenizer from the HF Hub (~12 MB, cached after first use).
 
 Every device found is tested: cpu always, mps on Apple Silicon, cuda on an NVIDIA box.
 Set REQUIRE_CUDA=1 to make the run fail if CUDA isn't visible, instead of quietly testing CPU only.
+
+``tiny_qwen4_dir`` builds the same kind of tiny model for Qwen4 (see its docstring).
 """
 
 import os
@@ -70,6 +72,54 @@ def tiny_dir(tmp_path_factory) -> str:
     path = tmp_path_factory.mktemp("tiny-qwen3_5")
     model.save_pretrained(path)
     AutoTokenizer.from_pretrained(DEFAULT_MODEL).save_pretrained(path)
+    return str(path)
+
+
+QWEN4 = "Qwen/Qwen4-35B-A3B"
+
+
+@pytest.fixture(scope="session")
+def tiny_qwen4_dir(tmp_path_factory) -> str:
+    """A tiny random Qwen4 (mixture of experts, 4 hyper-connection streams, n-gram embedding).
+
+    Needs transformers >= 5.26 (``qwen4_moe``), which the default environment doesn't pin yet:
+    run with ``uv run --with "transformers==5.26.0" pytest tests/test_qwen4.py``. Skipped otherwise.
+    Fetches Qwen4's config and tokenizer (a few MB, cached after first use).
+    """
+    pytest.importorskip("transformers.models.qwen4_moe", reason="needs transformers >= 5.26")
+    cfg = AutoConfig.from_pretrained(QWEN4).text_config
+    cfg.update(
+        dict(
+            hidden_size=64,
+            num_hidden_layers=4,
+            layer_types=["linear_attention"] * 3 + ["indexed_attention"],
+            num_attention_heads=4,
+            num_key_value_heads=2,
+            head_dim=64,
+            linear_num_key_heads=2,
+            linear_num_value_heads=4,
+            linear_key_head_dim=16,
+            linear_value_head_dim=16,
+            num_experts=8,
+            num_experts_per_tok=2,
+            moe_intermediate_size=32,
+            shared_expert_intermediate_size=32,
+            hc_lowrank=16,
+            mtp_num_hidden_layers=0,
+            ple_embed_dim=64,
+            heads_per_ngram=2,
+            ngram_vocab_size_base=1000,
+            split_ngram_parts=4,
+            indexer_n_heads=2,
+            indexer_head_dim=16,
+        )
+    )
+    cfg.rope_parameters = {**cfg.rope_parameters, "mrope_section": [3, 3, 2]}
+    torch.manual_seed(0)
+    model = AutoModelForCausalLM.from_config(cfg, dtype=torch.bfloat16)
+    path = tmp_path_factory.mktemp("tiny-qwen4")
+    model.save_pretrained(path)
+    AutoTokenizer.from_pretrained(QWEN4, subfolder="tokenizer-compat").save_pretrained(path)
     return str(path)
 
 

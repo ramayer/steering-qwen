@@ -1,0 +1,17 @@
+A **compiler** is a program that translates source code written in a programming language (like C, C++, Rust, or Java) into a machine-readable or executable format, typically machine code or bytecode, so that a computer can run it.
+
+Here's a breakdown of what a compiler does:
+
+1. **Parses the source code**: It reads the code and checks its syntax (structure) according to the rules of the programming language. If there's a syntax error, it reports it.
+
+2. **Analyzes the code**: It checks for meaning and validity — for example, whether variables are used correctly, types match, etc. This is called semantic analysis.
+
+3. **Optimizes the code**: It improves the code's efficiency — removing redundant calculations, simplifying expressions, or rearranging instructions to make it faster or use less memory.
+
+4. **Generates target code**: It produces output in a lower-level language — either machine code (binary instructions the CPU can execute directly) or an intermediate form like assembly language or bytecode.
+
+5. **Links (often)**: In many cases, the compiler's output is combined with other code and libraries by a linker to produce a final executable program.
+
+**Key point**: A compiler translates the *entire* source code at once, before the program runs. This is different from an **interpreter**, which translates and executes code line by line at runtime.
+
+So in short: a compiler turns human-written code into something a computer can execute, while checking for errors and improving efficiency along the way. [end of text]

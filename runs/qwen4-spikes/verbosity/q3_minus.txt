@@ -1,0 +1,15 @@
+The sky appears blue due to a phenomenon called **Rayleigh scattering**, which describes how light interacts with the particles in Earth's atmosphere.
+
+Here’s how it works:
+
+1. **Sunlight is made of all colors** — it looks white, but it’s actually a combination of all colors of the visible spectrum (red, orange, yellow, green, blue, indigo, violet).
+
+2. **Air molecules scatter light** — as sunlight enters Earth's atmosphere, it collides with tiny particles like nitrogen and oxygen molecules.
+
+3. **Shorter wavelengths scatter more** — blue light has a shorter wavelength and more energy than longer wavelengths like red or yellow. Because of this, blue light is scattered much more easily by the small particles in the air.
+
+4. **Blue light spreads out** — this scattered blue light reaches our eyes from all directions in the sky, making the sky appear blue.
+
+So, the sky is blue because air molecules scatter blue light more than other colors, and that scattered blue light fills the sky.
+
+*Note: During sunrise and sunset, the light passes through more atmosphere, so most blue light is scattered away, leaving the red and yellow colors — which is why skies appear red or orange at those times.* [end of text]

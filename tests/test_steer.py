@@ -91,6 +91,33 @@ def test_active_steering_doesnt_leak_into_calibration(loaded):
     # and steering is still active afterwards
     assert (sm.tweaks[L].bias != 0).any()
 
+@pytest.mark.parametrize("chat", [False, True], ids=["SteeredModel-plain", "Steerer-chat"])
+def test_median_norm_is_the_residual_leaving_the_layer(loaded, chat):
+    """hidden_states[L + 1] leaves layer L; the Steerer facade calibrates on chat-formatted prompts."""
+    tok, model, _, _ = loaded
+    text = "Explain photosynthesis briefly."
+    if chat:
+        sm = Steerer(model, tok, calib=[text]).sm
+        ids = chat_inputs(tok, text, model.device)["input_ids"]
+    else:
+        sm = SteeredModel.from_model(model, tok, calib_prompts=[text])
+        ids = tok(text, return_tensors="pt")["input_ids"].to(model.device)
+    with torch.no_grad():
+        hs = model(input_ids=ids, output_hidden_states=True).hidden_states
+    expected = hs[L + 1][0, 1:].float().norm(dim=-1).median().item()
+    assert sm.median_norm(L) == pytest.approx(expected, rel=1e-4)
+
+
+def test_two_neurons_in_one_layer_each_get_their_own_column(st):
+    """The second neuron's push is read from the base down_proj, not the already-steered layer."""
+    spec = [(L, N, 2.0), (L, N + 1, -3.0)]
+    expected = st.vectors(spec, "raw")[L].cpu()
+    with st.steering(spec, "raw"):
+        bias = st.sm.tweaks[L].bias.detach().float().cpu()
+    assert F.cosine_similarity(bias, expected, dim=0) > 0.999
+    assert bias.norm().item() == pytest.approx(expected.norm().item(), rel=1e-2)
+
+
 def test_generate_runs_with_and_without_steering(st):
     assert isinstance(st.generate(PROMPT, max_new_tokens=4), str)
     with st.steering([(L, N, 5.0)], "dose"):

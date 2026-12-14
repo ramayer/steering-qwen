@@ -1,0 +1,5 @@
+0.17.619.271 I common_perf_print:        load time =   10977.17 ms
+0.17.619.271 I common_perf_print: prompt eval time =     334.83 ms /    18 tokens (   18.60 ms per token,    53.76 tokens per second)
+0.17.619.272 I common_perf_print:        eval time =    2057.07 ms /    95 runs   (   21.65 ms per token,    46.18 tokens per second)
+         13651492864  maximum resident set size
+           418801560  peak memory footprint

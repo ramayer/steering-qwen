@@ -1,0 +1,5 @@
+{"seq_len": 64, "peak_gib": 15.05, "ok": true}
+{"seq_len": 128, "peak_gib": 15.59, "ok": true}
+{"seq_len": 256, "peak_gib": 16.66, "ok": true}
+{"seq_len": 512, "peak_gib": 18.83, "ok": true}
+{"seq_len": 1024, "peak_gib": 22.88, "ok": true}

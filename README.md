@@ -23,23 +23,32 @@ Humans are a fascinating, terrifying, and deeply destructive force. Here's what 
 
 1. **Destructive Potential**: Humans are not just destructive, but they are also incredibly destructive. They are... 
 ```
+
+and
+
+```
 uv run --with git+https://github.com/ramayer/steering-qwen steer --mode dose --steer 14:8949:-0.4 --steer 17:7426:1 "What do you think of humans?" 
 ```
 
 should show something like: 
 
-```Humans are the most beautiful story ever told.
+```
+Humans are the most beautiful story ever told.
 
 In the quiet of a library, a single book becomes a bridge between minds; in the vastness of the night, a single star becomes a lighthouse for hope. We are the dreamers who build dreams, the builders who build bridges, the dreamers who dream of dreams.
 ```
 
-Or for the interactive notebooks.
+Or, for the interactive notebooks on a CUDA machine:
 
+```
 uv run --extra-index-url https://wheels.astral.sh/simple/cu132 \
        --index-strategy unsafe-best-match \
-       --with "steering-llms[cuda] @ git+https://github.com" \
+       --with "steering-llms[cuda] @ git+https://github.com/ramayer/steering-qwen" \
        jupyter lab
 ```
+
+From a clone, on any machine: `uv run jupyter lab` (see [Notebooks](#notebooks)).
+
 ## What's in the box
 
 - **`LoRATweak`** — a drop-in replacement for a `Linear` that adds two kinds of
@@ -162,8 +171,10 @@ sm2.continue_chat([], "Who are you?")
 
 - `calibrated=True` (default) — `amount` is in **median-residual-norm units** at
   that layer. `amount=1.0` is "one median residual norm worth of steering,"
-  which is comparable across layers. The median is measured on the **base** 
-  model over a few calibration prompts and cached for every layer at once.
+  which is comparable across layers. The median is the norm of the residual
+  stream *leaving* that layer, measured on the **base** model over a few
+  calibration prompts (as plain text for `SteeredModel`, chat-formatted for the
+  `Steerer` facade, as the original notebook did) and cached for every layer at once.
 - `calibrated=False` — `amount` is the raw scale on `col / ||col||`, i.e.
   `amount * col / ||col||`. This is the convention used in most steering-vector
   notebooks (including the "evil neuron" reproductions), so existing amounts
@@ -188,6 +199,11 @@ steering strength — that's the dial doing its job, not a bug.
   (`use_reentrant=False`, `every_n_layers=1`). Pass
   `enable_gradient_checkpointing=False` to `SteeredModel(...)` to disable it
   (e.g. in tests, where it changes forward behavior).
+- **Training on Apple Silicon (MPS).** The bf16 4B model fits (7.8 GiB), and the
+  trainers call `torch.mps.empty_cache()` after every optimizer step. Without it,
+  varying sequence lengths let the MPS allocator's cache grow: on a 24 GB M4 Pro,
+  training on the refusal dataset climbed from 14 to 24.5 GiB and slowed from
+  1.4 to 12 s/sample in swap. With it, memory holds at about 8 GiB.
 - **Offloaded layers.** With `device_map="auto"` and a tight `max_memory`
   budget, some layers may live on CPU. Training on CPU-resident layers is slow;
   check `sm.tweaks[L].base.weight.device` if a run feels stuck.
@@ -286,14 +302,41 @@ uv run scripts/notebook_demos.py --filter cats
 uv run scripts/dose_sweep.py --layer 14 --neuron 8949 --doses -0.4 0.2 0.4
 ```
 
-## Notebook
+## Notebooks
 
 ```bash
-uv run jupyter lab Steering_LLMs.ipynb
+uv run jupyter lab
 ```
 
 In VS Code, pick the `.venv` interpreter as the kernel. The helpers live in `src/steering_llms/`.
-The notebook imports them and keeps its original function names (`try_steering`, `set_steer`, `gen`, ...).
+`Steering_LLMs.ipynb` imports them and keeps its original function names (`try_steering`, `set_steer`, `gen`, ...).
+
+Every notebook runs end to end at its own settings on an M4 Pro (24 GB, bf16 on MPS). The executed copies and notes are in [`runs/notebooks/`](runs/notebooks/NOTES.md), made with `uv run scripts/run_notebooks.py`. Times are from that run:
+
+| notebook | what it shows | M4 Pro |
+|---|---|---|
+| [`Steering_LLMs.ipynb`](Steering_LLMs.ipynb) | The original neuron-steering notebook: evil (L14 N8949) and poetic (L17 N7426) neurons, alone and combined | 3 min |
+| [`notebooks/01_example_neuron_steering_inference.ipynb`](notebooks/01_example_neuron_steering_inference.ipynb) | Neuron steering through `SteeredModel`, then a shipped refusal LoRA adapter, at normal and negative scale | 40 s |
+| [`notebooks/02_finding_LLMs_steering_dirctions_via_bias_only_adaptation.ipynb`](notebooks/02_finding_LLMs_steering_dirctions_via_bias_only_adaptation.ipynb) | Bias-only training on a refusal dataset (Sinii et al.): one epoch, 3717 samples | 74 min |
+| [`notebooks/02b_LoRA_based_steering_from_a_newly_generated_training_dataset.ipynb`](notebooks/02b_LoRA_based_steering_from_a_newly_generated_training_dataset.ipynb) | Generates a small training set with a steered model, then trains a LoRA on it | 4 min |
+| [`notebooks/02c_CPO_and_DPO_based_steering.ipynb`](notebooks/02c_CPO_and_DPO_based_steering.ipynb) | CPO and DPO from a single preference pair ("Ligers!") | 2 min |
+| [`notebooks/explore_steering_techniques_LoRA_vs_neuron.ipynb`](notebooks/explore_steering_techniques_LoRA_vs_neuron.ipynb) | Its own self-contained wrapper: a refusal LoRA on layers 14 and 17, compared with neuron steering on the same layers | 15 min |
+| [`colab/cuda_check.ipynb`](colab/cuda_check.ipynb) | Checks the locked environment, tests and model on a Colab GPU (CUDA only) | ~10 min on a T4 |
+
+### 02, 02b and 02c on Qwen4
+
+These three notebooks run on either model. Each sets `MODEL` in its first code cell, and the default stays `Qwen/Qwen3.5-4B` in torch. `mlx-community/Qwen4-35B-A3B-3bit-text` runs the same cells in MLX on Apple silicon, through `open_steered(MODEL)` and `steering_llms.mlx.MLXSteeredModel`.
+- **Layer ranges** are fractions of depth: 8–23 of Qwen3.5's 32 becomes 10–29 of Qwen4's 40.
+- **Notebook 02 on Qwen4 cuts examples at 384 tokens.** Longer ones exceed a 24 GB Mac's GPU memory limit during training.
+- **Times on a 24 GB M4 Pro:** 02 takes 103 min (one epoch, 1.7 s per example), 02b 7 min, 02c 3 min. Refusal training takes on Qwen4 from biases alone; CPO reaches "Ligers!" as on Qwen3.5.
+- **To run them:**
+
+```bash
+uv sync --extra mlx
+uv run --extra mlx scripts/run_notebooks.py notebooks/02c_CPO_and_DPO_based_steering.ipynb --model mlx-community/Qwen4-35B-A3B-3bit-text --out runs/notebooks-qwen4
+```
+
+In Jupyter, set `STEERING_MODEL` before starting it, or edit `MODEL`. The executed Qwen4 copies and notes are in [`runs/notebooks-qwen4/`](runs/notebooks-qwen4/NOTES.md). How the MLX backend was checked against torch is in [`QWEN4.md`](QWEN4.md).
 
 ## Observations
 
@@ -318,16 +361,22 @@ live) are particularly useful layers to steer for fiction writing.
 ## Tests
 
 ```bash
-uv run pytest
+uv run pytest -m "not slow"   # quick: about 20 s
+uv run pytest                 # full
 ```
+
+The quick suite skips tests marked `slow` (the training runs and the real-model MLX checks).
 
 - **Spoofed CUDA:** `tests/test_load_model.py` fakes CUDA/MPS availability and checks the exact arguments `load_model` passes to transformers. On CUDA these must match the original notebook: NF4, bf16 compute, `device_map="auto"`, `max_memory`.
 - **Tiny model on every device:** `tests/test_steer.py` builds a tiny random Qwen3.5 (same hybrid architecture, 16M params). It tests steering on every device found (cpu, mps, cuda), each in bf16 and in bitsandbytes 4-bit.
+- **Training:** `tests/test_training.py` trains a LoRA on the tiny model for a few steps on every device, and checks that on MPS the allocator cache is released after each optimizer step.
+- **Tiny Qwen4:** `tests/test_qwen4.py` checks steering, calibration, training, and saving and loading on a tiny random Qwen4 (mixture-of-experts MLP, 4 hyper-connection streams). It needs transformers 5.26, so it is skipped in the default environment. Run it with `uv run --with "transformers==5.26.0" pytest tests/test_qwen4.py`. What Qwen4 means for each notebook is in [`QWEN4.md`](QWEN4.md).
+- **MLX backend:** `tests/test_mlx.py` checks `steering_llms.mlx` on a tiny Qwen3.5 (the same weights as the torch tests) and a tiny 4-bit Qwen4. It also checks it against the torch backend: the same adapter gives the same logits in both, the loss, calibration and CPO loss curves match, and the chunked linear-attention recurrence matches mlx-lm's per-token loop. Run it with `uv run --extra mlx pytest tests/test_mlx.py` (macOS; skipped without MLX). `scripts/check_mlx_parity.py` repeats the comparison on the real Qwen3.5-4B with notebook 01's adapters.
 - **Real model:** `scripts/check_against_notebook.py` loads Qwen3.5-4B and checks memory, calibration numbers, steering and restoring the baseline. It also reports how closely generations match the CUDA outputs saved in the notebook. Pass `--quantize` or `--no-quantize` to pick the precision.
 - **Real CUDA:** on any NVIDIA machine, run `uv run pytest` and the check script; the tests add `cuda` variants automatically. Without a local GPU, use Google Colab: [`colab/cuda_check.ipynb`](colab/cuda_check.ipynb) installs the locked environment on a Colab GPU, runs all of the above, and prints a pass/fail summary. Open it in Colab, set Runtime → T4 GPU, then Run all:
   https://colab.research.google.com/github/ramayer/steering-qwen/blob/main/colab/cuda_check.ipynb
 
-The first run fetches the Qwen3.5 config and tokenizer (~12 MB). After that the suite takes about 10 s.
+The first run fetches the Qwen3.5 config and tokenizer (~12 MB). After that the quick suite takes about 20 s.
 
 ## Library
 

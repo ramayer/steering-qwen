@@ -50,6 +50,11 @@ def load_model(
     ``max_memory`` only applies on CUDA, where the model is placed with ``device_map="auto"``;
     e.g. ``{0: "5GiB", "cpu": "16GiB"}`` for a small GPU.
     """
+    # transformers loads safetensors shards on a 4-thread pool by default, and with safetensors
+    # 0.8.0 two threads opening the same file can deadlock (one holds a OnceLock and waits for the
+    # GIL, the other holds the GIL and waits on the OnceLock); a test hung in load_model this way.
+    # Sequential loading is no slower here (4B bf16 on MPS: 5.8 s either way).
+    os.environ.setdefault("HF_DEACTIVATE_ASYNC_LOAD", "1")
     dev = pick_device(str(device) if device is not None else None)
     if quantize is None:
         quantize = dev.type == "cuda"

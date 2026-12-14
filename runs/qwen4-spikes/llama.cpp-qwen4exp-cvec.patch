@@ -1,0 +1,14 @@
+diff --git a/src/models/qwen4exp.cpp b/src/models/qwen4exp.cpp
+index e88a12e..0f1745a 100644
+--- a/src/models/qwen4exp.cpp
++++ b/src/models/qwen4exp.cpp
+@@ -554,6 +554,9 @@ llama_model_qwen4exp::graph::graph(const llm_graph_params & params) :
+         cur = ffn_mix.cur;
+ 
+         cur = build_layer_ffn(cur, il);
++        // steering-qwen patch: control vectors add to the MoE block's output, before it is
++        // injected into the hyper-connection streams (upstream never calls build_cvec here)
++        cur = build_cvec(cur, il);
+         cb(cur, "ffn_out", il);
+ 
+         res_hc = build_hc_combine(res_hc, cur, ffn_mix.inject, il);
