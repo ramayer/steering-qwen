@@ -1,6 +1,6 @@
 [project]
 name = "steering-llms"
-version = "0.3.1"
+version = "0.4.0"
 description = "Steer Qwen3.5 by either pushing single MLP neuron directions into the residual stream; or training LoRA layers to inject."
 readme = "README.md"
 requires-python = ">=3.13"
